@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aura Hotel - Suite de Gestión de Microservicios</title>
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="css/styles.css?v=2.4">
+</head>
+<body>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- App Wrapper -->
+  <div class="app-layout">
+    
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 21h18M3 7v14M21 7v14M6 3h12l3 4H3l3-4zM9 10h2M13 10h2M9 14h2M13 14h2M9 18h2M13 18h2"/>
+          </svg>
+        </div>
+        <div class="brand-info">
+          <h2>AURA HOTEL</h2>
+          <span class="badge-unu">UNU • Microservicios</span>
+        </div>
+      </div>
+
+      <nav class="nav-menu">
+        <button class="nav-item active" data-tab="dashboard">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>
+          </svg>
+          <span>Dashboard</span>
+        </button>
+
+        <button class="nav-item" data-tab="alquileres">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M9 14l2 2 4-4"/>
+          </svg>
+          <span>Alquileres <span class="tag-orchestrator">Orquestador</span></span>
+        </button>
+
+        <button class="nav-item" data-tab="habitaciones">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9"/>
+          </svg>
+          <span>Habitaciones</span>
+        </button>
+
+        <button class="nav-item" data-tab="huespedes" id="nav-huespedes">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+          <span>Huéspedes</span>
+        </button>
+
+        <button class="nav-item" data-tab="automatizaciones" id="nav-automatizaciones">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+          </svg>
+          <span id="nav-automatizaciones-label">Automatizaciones &amp; Kafka</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-chip">
+          <div class="avatar">EP</div>
+          <div class="user-meta">
+            <strong>Ingeniería de Sistemas</strong>
+            <small>Taller de Desarrollo</small>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+      
+      <!-- Top Header -->
+      <header class="top-header">
+        <div class="page-title">
+          <h1 id="view-title">Dashboard General</h1>
+          <p id="view-subtitle">Monitoreo y orquestación integral de la plataforma hotelera</p>
+        </div>
+
+        <div class="header-actions">
+          <!-- Live Service Status Indicators (solo Admin/Recepción) -->
+          <div class="service-pills" id="header-service-pills">
+            <div class="status-pill" id="pill-habitaciones" title="Servicio de Habitaciones (:8001)">
+              <span class="dot"></span>
+              <span class="name">Habitaciones</span>
+            </div>
+            <div class="status-pill" id="pill-huespedes" title="Servicio de Huéspedes (:8082)">
+              <span class="dot"></span>
+              <span class="name">Huéspedes</span>
+            </div>
+            <div class="status-pill" id="pill-alquileres" title="Servicio de Alquileres (:3003)">
+              <span class="dot"></span>
+              <span class="name">Alquileres</span>
+            </div>
+            <div class="status-pill" id="pill-notificaciones" title="Consumidor Kafka Notificaciones (:8002)">
+              <span class="dot"></span>
+              <span class="name">Kafka</span>
+            </div>
+          </div>
+
+          <button id="btn-jwt-auth" class="btn btn-sm btn-secondary" onclick="openModalJwtAuth()" title="JWT Authorizer: Iniciar sesión, validar rol y probar Blacklist">
+            🔐 <span id="jwt-auth-badge">JWT: Invitado</span>
+          </button>
+
+          <button id="btn-refresh-all" class="btn btn-icon" title="Sincronizar todos los servicios">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- VIEW: LOGIN REQUIRED GATE -->
+      <section id="view-login" class="content-view active">
+        <div class="glass-panel" style="max-width: 560px; margin: 30px auto;">
+          <div class="panel-header">
+            <h3>Iniciar Sesión en Aura Hotel</h3>
+            <span class="tag">JWT + RBAC</span>
+          </div>
+          <p class="panel-text">
+            El API Gateway exige un token JWT válido para acceder a los microservicios.
+            Inicia sesión según tu rol para entrar únicamente a los módulos que te corresponden.
+          </p>
+
+          <form id="form-gate-login">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="gate-username">Usuario</label>
+                <input type="text" id="gate-username" placeholder="Ej: carlos o admin" required>
+              </div>
+              <div class="form-group">
+                <label for="gate-password">Contraseña</label>
+                <input type="password" id="gate-password" placeholder="Contraseña" required>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center;">
+              Ingresar y Emitir JWT
+            </button>
+          </form>
+
+          <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border-subtle);">
+            <small class="text-muted" style="display:block; margin-bottom: 10px;">Accesos rápidos de demostración:</small>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm btn-secondary" onclick="quickLogin('carlos', 'cliente123')">
+                👤 Cliente (carlos)
+              </button>
+              <button type="button" class="btn btn-sm btn-secondary" onclick="quickLogin('recepcion', 'recepcion123')">
+                🛎️ Recepción (recepcion)
+              </button>
+              <button type="button" class="btn btn-sm btn-secondary" onclick="quickLogin('admin', 'admin123')">
+                🛡️ Admin (admin)
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: DASHBOARD -->
+      <section id="view-dashboard" class="content-view">
+        <!-- KPI Cards Grid -->
+        <div class="kpi-grid">
+          <div class="kpi-card" style="--accent-color: #6366f1;">
+            <div class="kpi-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M9 14l2 2 4-4"/></svg>
+            </div>
+            <div class="kpi-content">
+              <span class="kpi-label">Alquileres Vigentes</span>
+              <h3 class="kpi-value" id="kpi-alquileres-vigentes">-</h3>
+              <small class="kpi-desc" id="kpi-alq-desc">Estadías en curso</small>
+            </div>
+          </div>
+
+          <div class="kpi-card" style="--accent-color: #10b981;">
+            <div class="kpi-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9"/></svg>
+            </div>
+            <div class="kpi-content">
+              <span class="kpi-label">Habitaciones Disponibles</span>
+              <h3 class="kpi-value" id="kpi-hab-disponibles">-</h3>
+              <small class="kpi-desc" id="kpi-hab-total-desc">De un total registrado</small>
+            </div>
+          </div>
+
+          <div class="kpi-card" style="--accent-color: #f43f5e;">
+            <div class="kpi-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 14.14 14.14"/></svg>
+            </div>
+            <div class="kpi-content">
+              <span class="kpi-label">Habitaciones Ocupadas</span>
+              <h3 class="kpi-value" id="kpi-hab-ocupadas">-</h3>
+              <small class="kpi-desc" id="kpi-hab-ocupadas-desc">Con pasajeros hospedados</small>
+            </div>
+          </div>
+
+          <div class="kpi-card" style="--accent-color: #38bdf8;">
+            <div class="kpi-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+            </div>
+            <div class="kpi-content">
+              <span class="kpi-label">Huéspedes Activos</span>
+              <h3 class="kpi-value" id="kpi-huespedes-activos">-</h3>
+              <small class="kpi-desc" id="kpi-huespedes-desc">Habilitados para estadía</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dashboard Two-Column Layout -->
+        <div class="dashboard-grid">
+          <!-- Quick Action Card -->
+          <div class="glass-panel">
+            <div class="panel-header">
+              <h3>Orquestación Rápida</h3>
+              <span class="tag">Flujo Completo</span>
+            </div>
+            <p class="panel-text">Inicia un nuevo contrato asociando un huésped validado con una habitación disponible. El orquestador actualizará el estado de la habitación de forma automática.</p>
+            <div class="panel-actions">
+              <button class="btn btn-primary" onclick="openModalNuevoAlquiler()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                Registrar Alquiler
+              </button>
+              <button class="btn btn-secondary" onclick="openModalNuevaHabitacion()">+ Nueva Habitación</button>
+              <button class="btn btn-secondary" onclick="openModalNuevoHuesped()">+ Nuevo Huésped</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Recent Rentals Table Preview -->
+        <div class="glass-panel mt-6">
+          <div class="panel-header">
+            <h3>Alquileres Recientes</h3>
+            <button class="btn btn-sm btn-secondary" onclick="switchTab('alquileres')">Ver Todos</button>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table" id="tabla-dashboard-alquileres">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Huésped</th>
+                  <th>Habitación</th>
+                  <th>Fechas</th>
+                  <th>Monto</th>
+                  <th>Estado</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td colspan="7" class="text-center text-muted">Cargando contratos...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: ALQUILERES -->
+      <section id="view-alquileres" class="content-view">
+        <div class="view-toolbar">
+          <div class="search-box">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="text" id="input-buscar-alquiler-huesped" placeholder="Buscar por ID de huésped, DNI, nombres o apellidos...">
+          </div>
+          <div class="actions-group">
+            <div class="filter-group">
+              <button class="filter-btn active" data-filter-alquiler="todos">Todos</button>
+              <button class="filter-btn" data-filter-alquiler="vigente">Vigentes</button>
+              <button class="filter-btn" data-filter-alquiler="finalizado">Finalizados</button>
+              <button class="filter-btn" data-filter-alquiler="cancelado">Cancelados</button>
+            </div>
+            <button class="btn btn-primary" onclick="openModalNuevoAlquiler()">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              Nuevo Alquiler (Orquestar)
+            </button>
+          </div>
+        </div>
+
+        <div class="glass-panel">
+          <div class="table-responsive">
+            <table class="data-table" id="tabla-alquileres">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Huésped Asociado</th>
+                  <th>Habitación</th>
+                  <th>Periodo de Estadía</th>
+                  <th>Monto Total</th>
+                  <th>Estado</th>
+                  <th>Acciones de Orquestación</th>
+                </tr>
+              </thead>
+              <tbody>
+                <!-- Rendered by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: HABITACIONES -->
+      <section id="view-habitaciones" class="content-view">
+        <div class="view-toolbar">
+          <div class="filter-group" id="hab-filter-group">
+            <button class="filter-btn active" data-filter-hab="todas">Todas</button>
+            <button class="filter-btn" data-filter-hab="Disponible">Disponibles</button>
+            <button class="filter-btn" data-filter-hab="Ocupada">Ocupadas</button>
+            <button class="filter-btn" data-filter-hab="En Mantenimiento">Mantenimiento</button>
+          </div>
+          <button class="btn btn-primary" id="btn-nueva-habitacion" onclick="openModalNuevaHabitacion()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Nueva Habitación
+          </button>
+        </div>
+
+        <div class="cards-grid" id="grid-habitaciones">
+          <!-- Rendered by JS -->
+        </div>
+      </section>
+
+      <!-- VIEW: HUÉSPEDES -->
+      <section id="view-huespedes" class="content-view">
+        <div class="view-toolbar">
+          <div class="search-box">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="text" id="input-buscar-huesped" placeholder="Buscar por DNI, nombres o apellidos...">
+          </div>
+          <div class="actions-group">
+            <button class="filter-btn active" id="btn-toggle-huespedes-activos">Solo Activos</button>
+            <button class="btn btn-primary" onclick="openModalNuevoHuesped()">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              Nuevo Huésped
+            </button>
+          </div>
+        </div>
+
+        <div class="glass-panel">
+          <div class="table-responsive">
+            <table class="data-table" id="tabla-huespedes">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Huésped</th>
+                  <th>DNI</th>
+                  <th>Contacto</th>
+                  <th>Estadía Estimada</th>
+                  <th>Estado Lógico</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                <!-- Rendered by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: AUTOMATIZACIONES & KAFKA -->
+      <section id="view-automatizaciones" class="content-view">
+        <div class="monitor-cards" id="admin-automation-cards">
+          <div class="monitor-card">
+            <div class="mon-header">
+              <strong>⏱️ Scheduler Automático (Alquileres)</strong>
+              <span class="badge badge-disponible" id="auto-scheduler-status">ACTIVO</span>
+            </div>
+            <div class="mon-body">
+              <p>Intervalo de revisión: <code id="auto-intervalo">-</code></p>
+              <p>Última ejecución: <code id="auto-ultima-ej">-</code></p>
+              <p>Ciclos ejecutados: <code id="auto-ciclos">0</code></p>
+              <p>Alquileres auto-finalizados: <code id="auto-total-fin">0</code></p>
+              <button class="btn btn-sm btn-primary" style="margin-top: 10px;" onclick="ejecutarVencidosAhora()">
+                Ejecutar Revisión de Vencidos Ahora
+              </button>
+            </div>
+          </div>
+
+          <div class="monitor-card">
+            <div class="mon-header">
+              <strong>🛡️ JWT Blacklist en Memoria (Gateway)</strong>
+              <span class="badge badge-vigente" id="blacklist-count-badge">0 revocados</span>
+            </div>
+            <div class="mon-body">
+              <p>Estructura: <code>TOKEN_BLACKLIST: set[str]</code></p>
+              <p>Últimos <code>jti</code> revocados:</p>
+              <div id="blacklist-jti-list" style="font-size:0.75rem; color:var(--text-muted); word-break:break-all; max-height:90px; overflow:auto;">
+                Sin tokens revocados aún.
+              </div>
+              <button class="btn btn-sm btn-secondary" style="margin-top: 10px;" onclick="loadAutomatizacionesYEventos()">
+                Actualizar Estado
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-panel mt-6">
+          <div class="panel-header">
+            <h3 id="titulo-notificaciones-kafka">Eventos Kafka Procesados Automáticamente (notificaciones-service)</h3>
+            <button class="btn btn-sm btn-secondary" onclick="loadAutomatizacionesYEventos()">Refrescar Feed</button>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table" id="tabla-notificaciones-kafka">
+              <thead>
+                <tr>
+                  <th>Evento Kafka</th>
+                  <th>Alquiler / Huésped</th>
+                  <th>Mensaje Generado Automáticamente</th>
+                  <th>Procesado En</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td colspan="4" class="text-center text-muted">Cargando eventos...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- MODALS -->
+
+  <!-- Modal: Nuevo Alquiler (Orquestador) -->
+  <div class="modal-overlay" id="modal-nuevo-alquiler">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Registrar Alquiler</h3>
+        <button class="btn-close" onclick="closeModal('modal-nuevo-alquiler')">&times;</button>
+      </div>
+      <form id="form-nuevo-alquiler">
+        <div class="form-group">
+          <label for="select-alquiler-huesped">Seleccionar Huésped</label>
+          <select id="select-alquiler-huesped" required>
+            <option value="">Cargando huéspedes...</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="select-alquiler-habitacion">Seleccionar Habitación Disponible</label>
+          <select id="select-alquiler-habitacion" required>
+            <option value="">Cargando habitaciones...</option>
+          </select>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="alq-fecha-inicio">Fecha de Inicio</label>
+            <input type="date" id="alq-fecha-inicio" required>
+          </div>
+          <div class="form-group">
+            <label for="alq-fecha-fin">Fecha de Fin</label>
+            <input type="date" id="alq-fecha-fin" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="alq-monto">Monto Total Estimado (S/.)</label>
+          <input type="number" id="alq-monto" step="0.01" min="0" placeholder="0.00" required>
+          <small class="form-hint" id="hint-calculo-monto">Se calculará según las noches y el precio por noche.</small>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-nuevo-alquiler')">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-alquiler">Confirmar Alquiler</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Editar Alquiler Activo (RF08) -->
+  <div class="modal-overlay" id="modal-editar-alquiler">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Modificar Contrato de Alquiler</h3>
+        <button class="btn-close" onclick="closeModal('modal-editar-alquiler')">&times;</button>
+      </div>
+      <form id="form-editar-alquiler">
+        <input type="hidden" id="edit-alq-id">
+        <input type="hidden" id="edit-alq-precio-hab">
+
+        <div class="form-group">
+          <label for="edit-alq-huesped-info">Huésped Asociado</label>
+          <input type="text" id="edit-alq-huesped-info" disabled style="opacity: 0.75; cursor: not-allowed;">
+        </div>
+
+        <div class="form-group">
+          <label for="edit-alq-habitacion-info">Habitación Asignada</label>
+          <input type="text" id="edit-alq-habitacion-info" disabled style="opacity: 0.75; cursor: not-allowed;">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="edit-alq-fecha-inicio">Fecha de Inicio</label>
+            <input type="date" id="edit-alq-fecha-inicio" required>
+          </div>
+          <div class="form-group">
+            <label for="edit-alq-fecha-fin">Fecha de Fin / Extensión</label>
+            <input type="date" id="edit-alq-fecha-fin" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="edit-alq-monto">Monto Acordado (S/.)</label>
+          <input type="number" id="edit-alq-monto" step="0.01" min="0" placeholder="0.00" required>
+          <small class="form-hint" id="hint-edit-calculo-monto">Puedes ajustar la fecha de extensión o pactar un monto personalizado.</small>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-editar-alquiler')">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-editar-alquiler">Guardar Cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Editar Habitación -->
+  <div class="modal-overlay" id="modal-editar-habitacion">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Editar Habitación</h3>
+        <button class="btn-close" onclick="closeModal('modal-editar-habitacion')">&times;</button>
+      </div>
+      <form id="form-editar-habitacion">
+        <input type="hidden" id="edit-hab-id">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="edit-hab-numero">Número de Habitación</label>
+            <input type="text" id="edit-hab-numero" placeholder="Ej: 301" required>
+          </div>
+          <div class="form-group">
+            <label for="edit-hab-piso">Piso</label>
+            <input type="number" id="edit-hab-piso" min="0" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="edit-hab-descripcion">Descripción / Tipo</label>
+          <input type="text" id="edit-hab-descripcion" placeholder="Ej: Suite Matrimonial con Jacuzzi">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="edit-hab-precio">Precio por Noche (S/.)</label>
+            <input type="number" id="edit-hab-precio" step="0.01" min="0" placeholder="150.00" required>
+          </div>
+          <div class="form-group">
+            <label for="edit-hab-estado">Estado</label>
+            <select id="edit-hab-estado" required>
+              <option value="Disponible">Disponible</option>
+              <option value="En Mantenimiento">En Mantenimiento</option>
+            </select>
+          </div>
+        </div>
+
+        <small class="form-hint" style="display:block; margin-bottom: 16px;">
+          ⚠️ Las habitaciones <strong>Ocupadas</strong> no pueden editarse desde aquí (controladas por Alquileres).
+        </small>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-editar-habitacion')">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btn-submit-editar-habitacion">Guardar Cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Nueva Habitación -->
+  <div class="modal-overlay" id="modal-nueva-habitacion">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Nueva Habitación</h3>
+        <button class="btn-close" onclick="closeModal('modal-nueva-habitacion')">&times;</button>
+      </div>
+      <form id="form-nueva-habitacion">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="hab-numero">Número de Habitación</label>
+            <input type="text" id="hab-numero" placeholder="Ej: 301" required>
+          </div>
+          <div class="form-group">
+            <label for="hab-piso">Piso</label>
+            <input type="number" id="hab-piso" min="0" value="1" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="hab-descripcion">Descripción / Tipo</label>
+          <input type="text" id="hab-descripcion" placeholder="Ej: Suite Matrimonial con Jacuzzi">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="hab-precio">Precio por Noche (S/.)</label>
+            <input type="number" id="hab-precio" step="0.01" min="0" placeholder="150.00" required>
+          </div>
+          <div class="form-group">
+            <label for="hab-estado">Estado Inicial</label>
+            <select id="hab-estado" required>
+              <option value="Disponible">Disponible</option>
+              <option value="En Mantenimiento">En Mantenimiento</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-nueva-habitacion')">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar Habitación</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Nuevo Huésped -->
+  <div class="modal-overlay" id="modal-nuevo-huesped">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Nuevo Huésped</h3>
+        <button class="btn-close" onclick="closeModal('modal-nuevo-huesped')">&times;</button>
+      </div>
+      <form id="form-nuevo-huesped">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="hue-nombres">Nombres</label>
+            <input type="text" id="hue-nombres" placeholder="Nombres completos" required>
+          </div>
+          <div class="form-group">
+            <label for="hue-apellidos">Apellidos</label>
+            <input type="text" id="hue-apellidos" placeholder="Apellidos completos" required>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="hue-dni">DNI (8 dígitos)</label>
+            <input type="text" id="hue-dni" pattern="[0-9]{8}" maxlength="8" placeholder="72345678" required>
+          </div>
+          <div class="form-group">
+            <label for="hue-tel">Teléfono (9 dígitos)</label>
+            <input type="text" id="hue-tel" pattern="[0-9]{9}" maxlength="9" placeholder="987654321">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="hue-email">Correo Electrónico</label>
+          <input type="email" id="hue-email" placeholder="cliente@correo.com" required>
+        </div>
+
+        <div class="form-group">
+          <label for="hue-direccion">Dirección</label>
+          <input type="text" id="hue-direccion" placeholder="Av. Principal #123">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="hue-nacionalidad">Nacionalidad</label>
+            <input type="text" id="hue-nacionalidad" value="Peruana">
+          </div>
+          <div class="form-group">
+            <label for="hue-nacimiento">Fecha de Nacimiento</label>
+            <input type="date" id="hue-nacimiento">
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modal-nuevo-huesped')">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Registrar Huésped</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: JWT Authorizer (Emisión, Roles y Blacklist) -->
+  <div class="modal-overlay" id="modal-jwt-auth">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>JWT Authorizer (Gateway :8000)</h3>
+        <button class="btn-close" onclick="closeModal('modal-jwt-auth')">&times;</button>
+      </div>
+
+      <form id="form-jwt-login">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="jwt-username">Usuario</label>
+            <input type="text" id="jwt-username" value="carlos" placeholder="Ej: carlos o admin" required>
+          </div>
+          <div class="form-group">
+            <label for="jwt-password">Contraseña</label>
+            <input type="password" id="jwt-password" value="cliente123" placeholder="Contraseña" required>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px;">
+          <button type="submit" class="btn btn-primary btn-sm">1. Login (Emitir JWT)</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="probarJwtPerfil()">2. GET /api/perfil</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="probarJwtAdmin()">3. DELETE /api/admin/borrar-sistema</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="probarJwtCrearHab()">3b. POST /api/habitaciones</button>
+          <button type="button" class="btn btn-action btn-cancel" onclick="cerrarSesionJwt()">4. Logout (Blacklist)</button>
+        </div>
+      </form>
+
+      <div class="form-group">
+        <label for="jwt-token-preview">Token JWT Activo (Authorization: Bearer)</label>
+        <input type="text" id="jwt-token-preview" readonly placeholder="Sin token activo (inicia sesión arriba)">
+        <small class="form-hint" id="jwt-status-output">Prueba iniciar sesión como 'carlos' (cliente123), validar /api/perfil, probar 403 en rutas admin y hacer Logout (401 por Blacklist).</small>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-jwt-auth')">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/app.js?v=3.0"></script>
+</body>
+</html>

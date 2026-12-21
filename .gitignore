@@ -1,0 +1,29 @@
+# Python / Virtualenvs
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Java / Maven
+target/
+*.jar
+*.war
+*.class
+
+# Node / Build
+node_modules/
+dist/
+build/
+
+# Entorno y secretos locales
+.env
+.env.*
+!.env.example
+
+# IDE / Sistema
+.vscode/
+.idea/
+*.log
+.DS_Store
+Thumbs.db
