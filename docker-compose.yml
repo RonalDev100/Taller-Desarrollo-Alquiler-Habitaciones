@@ -191,7 +191,8 @@ services:
       - DB_NAME=db_notificaciones
       - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
       - KAFKA_TOPIC_ALQUILERES=hotel-alquileres-eventos
-      - KAFKA_GROUP_ID=hotel-notificaciones-group
+      - KAFKA_GROUP_ID=hotel-notificaciones-group-v2
+      - HABITACIONES_SERVICE_URL=http://habitaciones-service:8001
     ports:
       - "8002:8002"
     depends_on:

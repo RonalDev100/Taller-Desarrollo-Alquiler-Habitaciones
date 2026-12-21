@@ -10,15 +10,59 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   
-  <link rel="stylesheet" href="css/styles.css?v=2.4">
+  <link rel="stylesheet" href="/css/styles.css?v=3.1">
 </head>
 <body>
 
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container"></div>
 
-  <!-- App Wrapper -->
-  <div class="app-layout">
+  <!-- DEDICATED FULL-SCREEN LOGIN (/login) -->
+  <div id="login-screen" class="login-screen active">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="brand-icon">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 21h18M3 7v14M21 7v14M6 3h12l3 4H3l3-4zM9 10h2M13 10h2M9 14h2M13 14h2M9 18h2M13 18h2"/>
+          </svg>
+        </div>
+        <h1>AURA HOTEL</h1>
+        <p>Inicia sesión para acceder a tu portal de reservas o administración</p>
+      </div>
+
+      <form id="form-gate-login">
+        <div class="form-group">
+          <label for="gate-username">Usuario</label>
+          <input type="text" id="gate-username" placeholder="Ingresa tu usuario" autocomplete="username" required>
+        </div>
+        <div class="form-group">
+          <label for="gate-password">Contraseña</label>
+          <input type="password" id="gate-password" placeholder="Ingresa tu contraseña" autocomplete="current-password" required>
+        </div>
+        <button type="submit" class="btn btn-primary login-submit-btn" id="btn-login-submit">
+          Ingresar
+        </button>
+      </form>
+
+      <div class="login-demo-box">
+        <span>Accesos rápidos de prueba</span>
+        <div class="login-demo-actions">
+          <button type="button" class="btn-demo-chip" onclick="quickLogin('carlos', 'cliente123')">
+            👤 Cliente<br><small>carlos</small>
+          </button>
+          <button type="button" class="btn-demo-chip" onclick="quickLogin('recepcion', 'recepcion123')">
+            🛎️ Recepción<br><small>recepcion</small>
+          </button>
+          <button type="button" class="btn-demo-chip" onclick="quickLogin('admin', 'admin123')">
+            🛡️ Admin<br><small>admin</small>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- App Wrapper (oculto hasta iniciar sesión) -->
+  <div class="app-layout" id="app-shell" style="display:none;">
     
     <!-- Sidebar Navigation -->
     <aside class="sidebar">
@@ -30,30 +74,30 @@
         </div>
         <div class="brand-info">
           <h2>AURA HOTEL</h2>
-          <span class="badge-unu">UNU • Microservicios</span>
+          <span class="badge-unu" id="brand-subtitle">Portal Hotelero</span>
         </div>
       </div>
 
       <nav class="nav-menu">
-        <button class="nav-item active" data-tab="dashboard">
+        <button class="nav-item active" data-tab="dashboard" id="nav-dashboard">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>
           </svg>
           <span>Dashboard</span>
         </button>
 
-        <button class="nav-item" data-tab="alquileres">
+        <button class="nav-item" data-tab="alquileres" id="nav-alquileres">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M9 14l2 2 4-4"/>
           </svg>
-          <span>Alquileres <span class="tag-orchestrator">Orquestador</span></span>
+          <span id="nav-alquileres-label">Alquileres</span>
         </button>
 
-        <button class="nav-item" data-tab="habitaciones">
+        <button class="nav-item" data-tab="habitaciones" id="nav-habitaciones">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9"/>
           </svg>
-          <span>Habitaciones</span>
+          <span id="nav-habitaciones-label">Habitaciones</span>
         </button>
 
         <button class="nav-item" data-tab="huespedes" id="nav-huespedes">
@@ -67,7 +111,7 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
           </svg>
-          <span id="nav-automatizaciones-label">Automatizaciones &amp; Kafka</span>
+          <span id="nav-automatizaciones-label">Automatizaciones</span>
         </button>
       </nav>
 
@@ -79,6 +123,12 @@
             <small id="sidebar-user-role">Sin sesión activa</small>
           </div>
         </div>
+        <button type="button" class="btn-logout-sidebar" onclick="cerrarSesion()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+          Cerrar Sesión
+        </button>
       </div>
     </aside>
 
@@ -107,75 +157,26 @@
               <span class="dot"></span>
               <span class="name">Alquileres</span>
             </div>
-            <div class="status-pill" id="pill-notificaciones" title="Consumidor Kafka Notificaciones (:8002)">
+            <div class="status-pill" id="pill-notificaciones" title="Servicio de Notificaciones (:8002)">
               <span class="dot"></span>
-              <span class="name">Kafka</span>
+              <span class="name">Notificaciones</span>
             </div>
           </div>
 
-          <button id="btn-jwt-auth" class="btn btn-sm btn-secondary" onclick="openModalJwtAuth()" title="JWT Authorizer: Probar permisos, ver token y Blacklist">
-            🔐 <span id="jwt-auth-badge">JWT: Invitado</span>
-          </button>
-
-          <button id="btn-logout-direct" class="btn btn-sm btn-action btn-cancel" style="display:none;" onclick="cerrarSesionJwt()" title="Cerrar sesión y revocar token en Blacklist">
-            Cerrar Sesión
-          </button>
-
-          <button id="btn-refresh-all" class="btn btn-icon" title="Sincronizar todos los servicios">
+          <button id="btn-refresh-all" class="btn btn-icon" title="Actualizar información">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
             </svg>
           </button>
+
+          <button id="btn-logout-direct" class="btn btn-sm btn-action btn-cancel" onclick="cerrarSesion()" title="Cerrar sesión actual">
+            Cerrar Sesión
+          </button>
         </div>
       </header>
 
-      <!-- VIEW: LOGIN REQUIRED GATE -->
-      <section id="view-login" class="content-view active">
-        <div class="glass-panel" style="max-width: 560px; margin: 30px auto;">
-          <div class="panel-header">
-            <h3>Iniciar Sesión en Aura Hotel</h3>
-            <span class="tag">JWT + RBAC</span>
-          </div>
-          <p class="panel-text">
-            El API Gateway exige un token JWT válido para acceder a los microservicios.
-            Inicia sesión según tu rol para entrar únicamente a los módulos que te corresponden.
-          </p>
-
-          <form id="form-gate-login">
-            <div class="form-row">
-              <div class="form-group">
-                <label for="gate-username">Usuario</label>
-                <input type="text" id="gate-username" placeholder="Ej: carlos o admin" required>
-              </div>
-              <div class="form-group">
-                <label for="gate-password">Contraseña</label>
-                <input type="password" id="gate-password" placeholder="Contraseña" required>
-              </div>
-            </div>
-            <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center;">
-              Ingresar y Emitir JWT
-            </button>
-          </form>
-
-          <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border-subtle);">
-            <small class="text-muted" style="display:block; margin-bottom: 10px;">Accesos rápidos de demostración:</small>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button type="button" class="btn btn-sm btn-secondary" onclick="quickLogin('carlos', 'cliente123')">
-                👤 Cliente (carlos)
-              </button>
-              <button type="button" class="btn btn-sm btn-secondary" onclick="quickLogin('recepcion', 'recepcion123')">
-                🛎️ Recepción (recepcion)
-              </button>
-              <button type="button" class="btn btn-sm btn-secondary" onclick="quickLogin('admin', 'admin123')">
-                🛡️ Admin (admin)
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
       <!-- VIEW: DASHBOARD -->
-      <section id="view-dashboard" class="content-view">
+      <section id="view-dashboard" class="content-view active">
         <!-- KPI Cards Grid -->
         <div class="kpi-grid">
           <div class="kpi-card" style="--accent-color: #6366f1;">
@@ -247,7 +248,7 @@
         <div class="glass-panel mt-6">
           <div class="panel-header">
             <h3>Alquileres Recientes</h3>
-            <button class="btn btn-sm btn-secondary" onclick="switchTab('alquileres')">Ver Todos</button>
+            <button class="btn btn-sm btn-secondary" onclick="switchTab('alquileres', true)">Ver Todos</button>
           </div>
           <div class="table-responsive">
             <table class="data-table" id="tabla-dashboard-alquileres">
@@ -376,30 +377,30 @@
         <div class="monitor-cards" id="admin-automation-cards">
           <div class="monitor-card">
             <div class="mon-header">
-              <strong>⏱️ Scheduler Automático (Alquileres)</strong>
+              <strong>⏱️ Cierre Automático de Vencimientos</strong>
               <span class="badge badge-disponible" id="auto-scheduler-status">ACTIVO</span>
             </div>
             <div class="mon-body">
               <p>Intervalo de revisión: <code id="auto-intervalo">-</code></p>
-              <p>Última ejecución: <code id="auto-ultima-ej">-</code></p>
+              <p>Última revisión: <code id="auto-ultima-ej">-</code></p>
               <p>Ciclos ejecutados: <code id="auto-ciclos">0</code></p>
-              <p>Alquileres auto-finalizados: <code id="auto-total-fin">0</code></p>
+              <p>Contratos finalizados automáticamente: <code id="auto-total-fin">0</code></p>
               <button class="btn btn-sm btn-primary" style="margin-top: 10px;" onclick="ejecutarVencidosAhora()">
-                Ejecutar Revisión de Vencidos Ahora
+                Ejecutar Revisión Ahora
               </button>
             </div>
           </div>
 
           <div class="monitor-card">
             <div class="mon-header">
-              <strong>🛡️ JWT Blacklist en Memoria (Gateway)</strong>
-              <span class="badge badge-vigente" id="blacklist-count-badge">0 revocados</span>
+              <strong>🛡️ Control de Sesiones Revocadas</strong>
+              <span class="badge badge-vigente" id="blacklist-count-badge">0 cerradas</span>
             </div>
             <div class="mon-body">
-              <p>Estructura: <code>TOKEN_BLACKLIST: set[str]</code></p>
-              <p>Últimos <code>jti</code> revocados:</p>
+              <p>Validación en memoria activa en el Gateway.</p>
+              <p>Sesiones cerradas en esta ejecución:</p>
               <div id="blacklist-jti-list" style="font-size:0.75rem; color:var(--text-muted); word-break:break-all; max-height:90px; overflow:auto;">
-                Sin tokens revocados aún.
+                Ninguna sesión revocada aún.
               </div>
               <button class="btn btn-sm btn-secondary" style="margin-top: 10px;" onclick="loadAutomatizacionesYEventos()">
                 Actualizar Estado
@@ -410,21 +411,21 @@
 
         <div class="glass-panel mt-6">
           <div class="panel-header">
-            <h3 id="titulo-notificaciones-kafka">Eventos Kafka Procesados Automáticamente (notificaciones-service)</h3>
-            <button class="btn btn-sm btn-secondary" onclick="loadAutomatizacionesYEventos()">Refrescar Feed</button>
+            <h3 id="titulo-notificaciones-kafka">Notificaciones Automáticas del Sistema</h3>
+            <button class="btn btn-sm btn-secondary" onclick="loadAutomatizacionesYEventos()">Actualizar</button>
           </div>
           <div class="table-responsive">
             <table class="data-table" id="tabla-notificaciones-kafka">
-              <thead>
+              <thead id="thead-notificaciones">
                 <tr>
-                  <th>Evento Kafka</th>
-                  <th>Alquiler / Huésped</th>
-                  <th>Mensaje Generado Automáticamente</th>
-                  <th>Procesado En</th>
+                  <th>Estado</th>
+                  <th>Habitación y Fechas</th>
+                  <th>Mensaje</th>
+                  <th>Fecha</th>
                 </tr>
               </thead>
               <tbody>
-                <tr><td colspan="4" class="text-center text-muted">Cargando eventos...</td></tr>
+                <tr><td colspan="4" class="text-center text-muted">Cargando notificaciones...</td></tr>
               </tbody>
             </table>
           </div>
@@ -685,47 +686,6 @@
     </div>
   </div>
 
-  <!-- Modal: JWT Authorizer (Emisión, Roles y Blacklist) -->
-  <div class="modal-overlay" id="modal-jwt-auth">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3>JWT Authorizer (Gateway :8000)</h3>
-        <button class="btn-close" onclick="closeModal('modal-jwt-auth')">&times;</button>
-      </div>
-
-      <form id="form-jwt-login">
-        <div class="form-row">
-          <div class="form-group">
-            <label for="jwt-username">Usuario</label>
-            <input type="text" id="jwt-username" value="carlos" placeholder="Ej: carlos o admin" required>
-          </div>
-          <div class="form-group">
-            <label for="jwt-password">Contraseña</label>
-            <input type="password" id="jwt-password" value="cliente123" placeholder="Contraseña" required>
-          </div>
-        </div>
-
-        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px;">
-          <button type="submit" class="btn btn-primary btn-sm">1. Login (Emitir JWT)</button>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="probarJwtPerfil()">2. GET /api/perfil</button>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="probarJwtAdmin()">3. DELETE /api/admin/borrar-sistema</button>
-          <button type="button" class="btn btn-secondary btn-sm" onclick="probarJwtCrearHab()">3b. POST /api/habitaciones</button>
-          <button type="button" class="btn btn-action btn-cancel" onclick="cerrarSesionJwt()">4. Logout (Blacklist)</button>
-        </div>
-      </form>
-
-      <div class="form-group">
-        <label for="jwt-token-preview">Token JWT Activo (Authorization: Bearer)</label>
-        <input type="text" id="jwt-token-preview" readonly placeholder="Sin token activo (inicia sesión arriba)">
-        <small class="form-hint" id="jwt-status-output">Prueba iniciar sesión como 'carlos' (cliente123), validar /api/perfil, probar 403 en rutas admin y hacer Logout (401 por Blacklist).</small>
-      </div>
-
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" onclick="closeModal('modal-jwt-auth')">Cerrar</button>
-      </div>
-    </div>
-  </div>
-
-  <script src="js/app.js?v=3.0"></script>
+  <script src="/js/app.js?v=3.1"></script>
 </body>
 </html>

@@ -25,7 +25,7 @@ function isClienteRole() {
   return Boolean(state.jwtUser && state.jwtUser.role === 'cliente');
 }
 
-function apiFetch(url, options = {}) {
+async function apiFetch(url, options = {}) {
   const headers = {
     ...(options.headers || {}),
     'X-API-KEY': GATEWAY_API_KEY
@@ -33,7 +33,51 @@ function apiFetch(url, options = {}) {
   if (state.jwtToken) {
     headers['Authorization'] = `Bearer ${state.jwtToken}`;
   }
-  return fetch(url, { ...options, headers });
+  const res = await fetch(url, { ...options, headers });
+  if (res.status === 401 && state.jwtToken) {
+    limpiarSesionLocal();
+    applyRoleUI('/login', true);
+    showToast('Tu sesión ha expirado o fue cerrada. Inicia sesión nuevamente.', 'error');
+  }
+  return res;
+}
+
+function limpiarSesionLocal() {
+  state.jwtToken = null;
+  state.jwtUser = null;
+  sessionStorage.removeItem('aura_jwt_token');
+  sessionStorage.removeItem('aura_jwt_user');
+  updateUserUI();
+}
+
+const CLIENT_ROUTES = {
+  '/habitaciones': 'habitaciones',
+  '/mis-reservas': 'alquileres',
+  '/notificaciones': 'automatizaciones'
+};
+
+const STAFF_ROUTES = {
+  '/admin/dashboard': 'dashboard',
+  '/admin/alquileres': 'alquileres',
+  '/admin/habitaciones': 'habitaciones',
+  '/admin/huespedes': 'huespedes',
+  '/admin/automatizaciones': 'automatizaciones'
+};
+
+function getRouteForTab(tabId) {
+  if (isClienteRole()) {
+    const entry = Object.entries(CLIENT_ROUTES).find(([, t]) => t === tabId);
+    return entry ? entry[0] : '/habitaciones';
+  }
+  const entry = Object.entries(STAFF_ROUTES).find(([, t]) => t === tabId);
+  return entry ? entry[0] : '/admin/dashboard';
+}
+
+function getTabForPath(pathname) {
+  if (isClienteRole()) {
+    return CLIENT_ROUTES[pathname] || 'habitaciones';
+  }
+  return STAFF_ROUTES[pathname] || 'dashboard';
 }
 
 // Global State Cache
@@ -61,8 +105,12 @@ document.addEventListener('DOMContentLoaded', () => {
   initFormCalculations();
   initForms();
   initFilters();
-  updateJwtBadge();
-  applyRoleUI();
+  updateUserUI();
+  applyRoleUI(window.location.pathname, true);
+
+  window.addEventListener('popstate', () => {
+    applyRoleUI(window.location.pathname, false);
+  });
 
   if (state.jwtToken) {
     refreshAll();
@@ -80,7 +128,7 @@ function initNavigation() {
   document.querySelectorAll('.nav-item').forEach(button => {
     button.addEventListener('click', () => {
       const tab = button.dataset.tab;
-      switchTab(tab);
+      switchTab(tab, true);
     });
   });
 
@@ -94,7 +142,7 @@ function initNavigation() {
   });
 }
 
-function switchTab(tabId) {
+function switchTab(tabId, updateHistory = false) {
   document.querySelectorAll('.nav-item').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.tab === tabId);
   });
@@ -103,12 +151,18 @@ function switchTab(tabId) {
     view.classList.toggle('active', view.id === `view-${tabId}`);
   });
 
+  if (updateHistory && state.jwtToken) {
+    const targetPath = getRouteForTab(tabId);
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({ tabId }, '', targetPath);
+    }
+  }
+
   const titles = {
-    login: { title: 'Acceso al Sistema', subtitle: 'Autenticación JWT y control de acceso por roles (RBAC)' },
-    dashboard: { title: 'Dashboard General', subtitle: 'Monitoreo y orquestación integral de la plataforma hotelera' },
+    dashboard: { title: 'Dashboard General', subtitle: 'Monitoreo y gestión integral del hotel' },
     alquileres: {
-      title: isClienteRole() ? 'Mis Alquileres y Reservas' : 'Gestión de Alquileres',
-      subtitle: isClienteRole() ? 'Consulta tus estadías activas o cancela reservas vigentes' : 'Orquestador central de contratos de alquiler'
+      title: isClienteRole() ? 'Mis Reservas' : 'Gestión de Alquileres',
+      subtitle: isClienteRole() ? 'Consulta tus estadías activas o cancela una reserva vigente' : 'Control central de contratos y estadías'
     },
     habitaciones: {
       title: isClienteRole() ? 'Habitaciones Disponibles' : 'Catálogo de Habitaciones',
@@ -116,8 +170,8 @@ function switchTab(tabId) {
     },
     huespedes: { title: 'Directorio de Huéspedes', subtitle: 'Directorio de clientes y registro de pasajeros' },
     automatizaciones: {
-      title: isClienteRole() ? 'Mis Notificaciones Automáticas' : 'Automatizaciones & Eventos Kafka',
-      subtitle: isClienteRole() ? 'Mensajes generados automáticamente por tus reservas' : 'Scheduler automático, Blacklist JWT y consumidor Kafka en vivo'
+      title: isClienteRole() ? 'Mis Notificaciones' : 'Automatizaciones del Sistema',
+      subtitle: isClienteRole() ? 'Avisos sobre tus reservas y salidas' : 'Cierre automático de vencimientos, sesiones y avisos generados'
     }
   };
 
@@ -127,17 +181,36 @@ function switchTab(tabId) {
   }
 }
 
-function applyRoleUI() {
+function applyRoleUI(requestedPath = window.location.pathname, replaceUrl = false) {
   const loggedIn = Boolean(state.jwtToken && state.jwtUser);
+  const loginScreen = document.getElementById('login-screen');
+  const appShell = document.getElementById('app-shell');
+
+  if (!loggedIn) {
+    if (loginScreen) loginScreen.classList.add('active');
+    if (appShell) appShell.style.display = 'none';
+    if (window.location.pathname !== '/login') {
+      const method = replaceUrl ? 'replaceState' : 'pushState';
+      window.history[method]({}, '', '/login');
+    }
+    return;
+  }
+
+  if (loginScreen) loginScreen.classList.remove('active');
+  if (appShell) appShell.style.display = 'flex';
+
   const staff = isStaffRole();
   const cliente = isClienteRole();
 
-  const navDashboard = document.querySelector('[data-tab="dashboard"]');
-  const navAlquileres = document.querySelector('[data-tab="alquileres"]');
-  const navHabitaciones = document.querySelector('[data-tab="habitaciones"]');
+  const navDashboard = document.getElementById('nav-dashboard');
+  const navAlquileres = document.getElementById('nav-alquileres');
+  const navAlquileresLabel = document.getElementById('nav-alquileres-label');
+  const navHabitaciones = document.getElementById('nav-habitaciones');
+  const navHabitacionesLabel = document.getElementById('nav-habitaciones-label');
   const navHuespedes = document.getElementById('nav-huespedes');
   const navAuto = document.getElementById('nav-automatizaciones');
   const navAutoLabel = document.getElementById('nav-automatizaciones-label');
+  const brandSubtitle = document.getElementById('brand-subtitle');
   const pills = document.getElementById('header-service-pills');
   const btnNuevaHab = document.getElementById('btn-nueva-habitacion');
   const btnNuevoAlq = document.querySelector('#view-alquileres .btn-primary');
@@ -146,15 +219,6 @@ function applyRoleUI() {
   const adminAutoCards = document.getElementById('admin-automation-cards');
   const tituloNotif = document.getElementById('titulo-notificaciones-kafka');
 
-  if (!loggedIn) {
-    [navDashboard, navAlquileres, navHabitaciones, navHuespedes, navAuto].forEach(el => {
-      if (el) el.style.display = 'none';
-    });
-    if (pills) pills.style.display = 'none';
-    switchTab('login');
-    return;
-  }
-
   if (navDashboard) navDashboard.style.display = staff ? 'flex' : 'none';
   if (navHuespedes) navHuespedes.style.display = staff ? 'flex' : 'none';
   if (navAlquileres) navAlquileres.style.display = 'flex';
@@ -162,27 +226,33 @@ function applyRoleUI() {
   if (navAuto) navAuto.style.display = 'flex';
   if (pills) pills.style.display = staff ? 'flex' : 'none';
   if (btnNuevaHab) btnNuevaHab.style.display = staff ? 'inline-flex' : 'none';
-  if (btnNuevoAlq) btnNuevoAlq.style.display = 'inline-flex';
+  if (btnNuevoAlq) {
+    btnNuevoAlq.style.display = 'inline-flex';
+    btnNuevoAlq.innerHTML = cliente
+      ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> Nueva Reserva'
+      : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> Nuevo Alquiler';
+  }
   if (searchAlqBox) searchAlqBox.style.display = staff ? 'flex' : 'none';
   if (habFilterGroup) habFilterGroup.style.display = staff ? 'flex' : 'none';
   if (adminAutoCards) adminAutoCards.style.display = staff ? 'grid' : 'none';
-  if (navAutoLabel) navAutoLabel.textContent = cliente ? 'Mis Notificaciones' : 'Automatizaciones & Kafka';
+  if (brandSubtitle) brandSubtitle.textContent = cliente ? 'Portal de Huésped' : 'Panel de Administración';
+  if (navAlquileresLabel) navAlquileresLabel.textContent = cliente ? 'Mis Reservas' : 'Alquileres';
+  if (navHabitacionesLabel) navHabitacionesLabel.textContent = cliente ? 'Habitaciones' : 'Habitaciones';
+  if (navAutoLabel) navAutoLabel.textContent = cliente ? 'Mis Notificaciones' : 'Automatizaciones';
   if (tituloNotif) {
     tituloNotif.textContent = cliente
-      ? 'Mis Notificaciones Automáticas (Kafka Consumer)'
-      : 'Eventos Kafka Procesados Automáticamente (notificaciones-service)';
+      ? 'Historial de Avisos sobre tus Estadías'
+      : 'Notificaciones y Eventos Automáticos';
   }
 
-  if (cliente) {
-    state.filtroHabitaciones = 'Disponible';
-  } else {
-    state.filtroHabitaciones = 'todas';
-  }
+  state.filtroHabitaciones = cliente ? 'Disponible' : 'todas';
 
-  const activeView = document.querySelector('.content-view.active');
-  const currentId = activeView ? activeView.id.replace('view-', '') : 'login';
-  if (currentId === 'login' || (cliente && (currentId === 'dashboard' || currentId === 'huespedes'))) {
-    switchTab(staff ? 'dashboard' : 'habitaciones');
+  const targetTab = getTabForPath(requestedPath);
+  const resolvedRoute = getRouteForTab(targetTab);
+  switchTab(targetTab, false);
+  if (window.location.pathname !== resolvedRoute) {
+    const method = replaceUrl ? 'replaceState' : 'pushState';
+    window.history[method]({ tabId: targetTab }, '', resolvedRoute);
   }
 }
 
@@ -632,7 +702,35 @@ async function darDeBajaHuesped(id) {
 // Alquileres Rendering & Actions (Orquestador)
 // ==========================================
 function renderAlquileres() {
-  const tbody = document.querySelector('#tabla-alquileres tbody');
+  const table = document.getElementById('tabla-alquileres');
+  const thead = table.querySelector('thead');
+  const tbody = table.querySelector('tbody');
+  const cliente = isClienteRole();
+
+  if (cliente) {
+    thead.innerHTML = `
+      <tr>
+        <th>Habitación</th>
+        <th>Periodo de Estadía</th>
+        <th>Monto Total</th>
+        <th>Estado</th>
+        <th>Acciones</th>
+      </tr>
+    `;
+  } else {
+    thead.innerHTML = `
+      <tr>
+        <th>ID</th>
+        <th>Huésped Asociado</th>
+        <th>Habitación</th>
+        <th>Periodo de Estadía</th>
+        <th>Monto Total</th>
+        <th>Estado</th>
+        <th>Acciones</th>
+      </tr>
+    `;
+  }
+
   let list = state.alquileresFiltrados !== null ? state.alquileresFiltrados : state.alquileres;
 
   if (state.filtroAlquileres !== 'todos') {
@@ -659,14 +757,14 @@ function renderAlquileres() {
   }
 
   if (list.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted">No hay contratos de alquiler que coincidan con el filtro.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="${cliente ? 5 : 7}" class="text-center text-muted">${cliente ? 'Aún no tienes reservas con este filtro.' : 'No hay contratos de alquiler que coincidan con el filtro.'}</td></tr>`;
     return;
   }
 
   tbody.innerHTML = list.map(alq => {
     const habDesc = alq.habitacion_detalle ? 
       `Habitación ${alq.habitacion_detalle.numero} (Piso ${alq.habitacion_detalle.piso})` : 
-      `Habitación #${alq.habitacion_id}`;
+      `Habitación ${alq.habitacion_id}`;
 
     const hueDesc = alq.huesped_detalle ? 
       `<span class="badge badge-finalizado" style="margin-right:6px;">ID #${alq.huesped_id}</span> <strong>${alq.huesped_detalle.nombres} ${alq.huesped_detalle.apellidos}</strong> <small class="text-muted">(DNI: ${alq.huesped_detalle.dni})</small>` : 
@@ -674,6 +772,34 @@ function renderAlquileres() {
 
     const badgeClass = alq.estado === 'vigente' ? 'badge-vigente' : alq.estado === 'finalizado' ? 'badge-finalizado' : 'badge-cancelado';
     const isVigente = alq.estado === 'vigente';
+
+    const accionesHtml = isVigente ? `
+      <div style="display:flex; gap:6px;">
+        ${isStaffRole() ? `
+          <button class="btn-action btn-edit" onclick="openModalEditarAlquiler(${alq.id})" title="Modificar fechas de extensión o monto acordado">
+            ✏️ Editar
+          </button>
+          <button class="btn-action btn-finish" onclick="finalizarAlquiler(${alq.id})" title="Libera automáticamente la habitación a 'Disponible'">
+            Finalizar
+          </button>
+        ` : ''}
+        <button class="btn-action btn-cancel" onclick="cancelarAlquiler(${alq.id})" title="Cancela y libera la habitación">
+          Cancelar
+        </button>
+      </div>
+    ` : `<small class="text-muted">Finalizado</small>`;
+
+    if (cliente) {
+      return `
+        <tr>
+          <td><strong>${habDesc}</strong></td>
+          <td>${alq.fecha_inicio} &rarr; ${alq.fecha_fin || 'Vigente'}</td>
+          <td><strong>S/. ${Number(alq.monto).toFixed(2)}</strong></td>
+          <td><span class="badge ${badgeClass}">${alq.estado.toUpperCase()}</span></td>
+          <td>${accionesHtml}</td>
+        </tr>
+      `;
+    }
 
     return `
       <tr>
@@ -683,25 +809,7 @@ function renderAlquileres() {
         <td>${alq.fecha_inicio} &rarr; ${alq.fecha_fin || 'Vigente'}</td>
         <td><strong>S/. ${Number(alq.monto).toFixed(2)}</strong></td>
         <td><span class="badge ${badgeClass}">${alq.estado.toUpperCase()}</span></td>
-        <td>
-          ${isVigente ? `
-            <div style="display:flex; gap:6px;">
-              ${isStaffRole() ? `
-                <button class="btn-action btn-edit" onclick="openModalEditarAlquiler(${alq.id})" title="Modificar fechas de extensión o monto acordado (RF08)">
-                  ✏️ Editar
-                </button>
-                <button class="btn-action btn-finish" onclick="finalizarAlquiler(${alq.id})" title="Libera automáticamente la habitación a 'Disponible'">
-                  Finalizar
-                </button>
-              ` : ''}
-              <button class="btn-action btn-cancel" onclick="cancelarAlquiler(${alq.id})" title="Cancela y libera la habitación">
-                Cancelar
-              </button>
-            </div>
-          ` : `
-            <small class="text-muted">Proceso cerrado</small>
-          `}
-        </td>
+        <td>${accionesHtml}</td>
       </tr>
     `;
   }).join('');
@@ -726,7 +834,12 @@ async function finalizarAlquiler(id) {
 }
 
 async function cancelarAlquiler(id) {
-  if (!confirm(`¿Cancelar el alquiler #${id}?`)) return;
+  const alq = state.alquileres.find(a => a.id === id);
+  const habNum = alq && alq.habitacion_detalle ? alq.habitacion_detalle.numero : (alq ? alq.habitacion_id : id);
+  const promptTxt = isClienteRole()
+    ? `¿Deseas cancelar tu reserva en la Habitación ${habNum}?`
+    : `¿Cancelar el alquiler #${id} (Habitación ${habNum})?`;
+  if (!confirm(promptTxt)) return;
 
   try {
     const res = await apiFetch(`${API.alquileres}/api/alquileres/${id}/cancelar`, {
@@ -734,9 +847,14 @@ async function cancelarAlquiler(id) {
     });
     if (!res.ok) {
       const err = await res.json();
-      throw new Error(err.detail || 'Error al cancelar alquiler');
+      throw new Error(err.detail || 'Error al cancelar');
     }
-    showToast(`Alquiler #${id} cancelado correctamente.`, 'info');
+    showToast(
+      isClienteRole()
+        ? `Reserva en la Habitación ${habNum} cancelada.`
+        : `Alquiler #${id} cancelado correctamente.`,
+      'info'
+    );
     await refreshAll();
   } catch (err) {
     showToast(`Error: ${err.message}`, 'error');
@@ -942,7 +1060,7 @@ function initForms() {
 
     const submitBtn = document.getElementById('btn-submit-alquiler');
     submitBtn.disabled = true;
-    submitBtn.textContent = 'Orquestando transacción...';
+    submitBtn.textContent = isClienteRole() ? 'Confirmando reserva...' : 'Registrando alquiler...';
 
     try {
       const res = await apiFetch(`${API.alquileres}/api/alquileres`, {
@@ -960,17 +1078,23 @@ function initForms() {
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.detail || 'Fallo en la creación del alquiler');
+        throw new Error(data.detail || 'Fallo en la creación de la reserva');
       }
 
-      showToast(`¡Alquiler #${data.id} creado con éxito! La habitación pasó automáticamente a 'Ocupada'.`, 'success');
+      const habNum = data.habitacion_detalle && data.habitacion_detalle.numero ? data.habitacion_detalle.numero : data.habitacion_id;
+      showToast(
+        isClienteRole()
+          ? `¡Reserva confirmada en la Habitación ${habNum} (${data.fecha_inicio} al ${data.fecha_fin || data.fecha_inicio})!`
+          : `Alquiler #${data.id} registrado. La Habitación ${habNum} pasó a 'Ocupada'.`,
+        'success'
+      );
       closeModal('modal-nuevo-alquiler');
       await refreshAll();
     } catch (err) {
       showToast(`Error: ${err.message}`, 'error');
     } finally {
       submitBtn.disabled = false;
-      submitBtn.textContent = 'Confirmar Alquiler';
+      submitBtn.textContent = 'Confirmar';
     }
   });
 
@@ -1129,23 +1253,13 @@ function initForms() {
     }
   });
 
-  // 5. Login desde Gate principal y desde Modal JWT Authorizer
+  // 5. Login desde pantalla /login
   const formGateLogin = document.getElementById('form-gate-login');
   if (formGateLogin) {
     formGateLogin.addEventListener('submit', async (e) => {
       e.preventDefault();
       const username = document.getElementById('gate-username').value.trim();
       const password = document.getElementById('gate-password').value;
-      await performLogin(username, password);
-    });
-  }
-
-  const formJwtLogin = document.getElementById('form-jwt-login');
-  if (formJwtLogin) {
-    formJwtLogin.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const username = document.getElementById('jwt-username').value.trim();
-      const password = document.getElementById('jwt-password').value;
       await performLogin(username, password);
     });
   }
@@ -1158,7 +1272,11 @@ async function quickLogin(username, password) {
 }
 
 async function performLogin(username, password) {
-  const output = document.getElementById('jwt-status-output');
+  const btn = document.getElementById('btn-login-submit');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Ingresando...';
+  }
   try {
     const res = await fetch(`${GATEWAY_URL}/auth/login`, {
       method: 'POST',
@@ -1166,7 +1284,7 @@ async function performLogin(username, password) {
       body: JSON.stringify({ username, password })
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || 'Error al emitir JWT');
+    if (!res.ok) throw new Error(data.detail || 'Usuario o contraseña incorrectos');
 
     state.jwtToken = data.access_token;
     state.jwtUser = {
@@ -1179,22 +1297,18 @@ async function performLogin(username, password) {
     sessionStorage.setItem('aura_jwt_token', state.jwtToken);
     sessionStorage.setItem('aura_jwt_user', JSON.stringify(state.jwtUser));
 
-    const preview = document.getElementById('jwt-token-preview');
-    if (preview) preview.value = state.jwtToken;
-    if (output) {
-      output.textContent = `200 OK · Token emitido para '${data.username}' (rol: ${data.role}, jti: ${data.jti})`;
-      output.style.color = 'var(--emerald)';
-    }
-    updateJwtBadge();
-    applyRoleUI();
+    updateUserUI();
+    const rutaDestino = data.role === 'cliente' ? '/habitaciones' : '/admin/dashboard';
+    applyRoleUI(rutaDestino, false);
     await refreshAll();
-    showToast(`Sesión iniciada como ${data.username} (${data.role})`, 'success');
+    showToast(`Bienvenido, ${data.nombre || data.username}`, 'success');
   } catch (err) {
-    if (output) {
-      output.textContent = `Error: ${err.message}`;
-      output.style.color = 'var(--rose)';
+    showToast(err.message, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Ingresar';
     }
-    showToast(`Error JWT: ${err.message}`, 'error');
   }
 }
 
@@ -1222,29 +1336,100 @@ async function loadAutomatizacionesYEventos() {
       const auto = await resAuto.json();
       document.getElementById('auto-scheduler-status').textContent = auto.scheduler_activo ? 'ACTIVO' : 'INACTIVO';
       document.getElementById('auto-intervalo').textContent = `Cada ${auto.intervalo_segundos}s`;
-      document.getElementById('auto-ultima-ej').textContent = auto.ultima_ejecucion || 'Pendiente';
+      document.getElementById('auto-ultima-ej').textContent = auto.ultima_ejecucion ? formatFechaLegible(auto.ultima_ejecucion) : 'Pendiente';
       document.getElementById('auto-ciclos').textContent = auto.ejecuciones_totales ?? 0;
       document.getElementById('auto-total-fin').textContent = auto.total_auto_finalizados ?? 0;
     }
 
     if (resBlack.ok) {
       const blk = await resBlack.json();
-      document.getElementById('blacklist-count-badge').textContent = `${blk.blacklist_size} revocados`;
+      document.getElementById('blacklist-count-badge').textContent = `${blk.blacklist_size} cerradas`;
       const listEl = document.getElementById('blacklist-jti-list');
       listEl.innerHTML = blk.revoked_jtis && blk.revoked_jtis.length
-        ? blk.revoked_jtis.map(j => `<div><code>${j}</code></div>`).join('')
-        : 'Sin tokens revocados aún.';
+        ? `${blk.revoked_jtis.length} sesión(es) revocada(s) bloqueada(s) en memoria.`
+        : 'Ninguna sesión revocada aún.';
     }
   } catch (err) {
     console.error(err);
   }
 }
 
+function formatFechaLegible(isoStr) {
+  if (!isoStr) return '-';
+  const d = new Date(isoStr.endsWith('Z') ? isoStr : `${isoStr}Z`);
+  if (Number.isNaN(d.getTime())) return isoStr;
+  return d.toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' });
+}
+
+function resolverNumeroHabitacion(ev) {
+  if (ev.habitacion_numero) return ev.habitacion_numero;
+  const habLocal = state.habitaciones.find(h => h.id === ev.habitacion_id);
+  if (habLocal && habLocal.numero) return habLocal.numero;
+  const alqLocal = state.alquileres.find(a => a.id === ev.alquiler_id);
+  if (alqLocal && alqLocal.habitacion_detalle && alqLocal.habitacion_detalle.numero) {
+    return alqLocal.habitacion_detalle.numero;
+  }
+  return ev.habitacion_id ?? '-';
+}
+
+function resolverFechasNotificacion(ev) {
+  if (ev.fecha_inicio) {
+    return ev.fecha_fin ? `${ev.fecha_inicio} al ${ev.fecha_fin}` : `Desde ${ev.fecha_inicio}`;
+  }
+  const alqLocal = state.alquileres.find(a => a.id === ev.alquiler_id);
+  if (alqLocal && alqLocal.fecha_inicio) {
+    return alqLocal.fecha_fin ? `${alqLocal.fecha_inicio} al ${alqLocal.fecha_fin}` : `Desde ${alqLocal.fecha_inicio}`;
+  }
+  return 'Estadía registrada';
+}
+
+function obtenerEtiquetaAmigable(evento) {
+  const map = {
+    ALQUILER_CREADO: 'Reserva Confirmada',
+    ALQUILER_ACTUALIZADO: 'Estadía Actualizada',
+    ALQUILER_FINALIZADO: 'Estadía Finalizada',
+    ALQUILER_AUTO_FINALIZADO: 'Salida Completada',
+    ALQUILER_CANCELADO: 'Reserva Cancelada'
+  };
+  return map[evento] || 'Notificación';
+}
+
+function normalizarMensajeCliente(ev, habNum, fechasTxt) {
+  const raw = ev.mensaje || '';
+  const contieneTecnicismos = /scheduler|alquiler #|huésped #|habitación #/i.test(raw);
+  if (!contieneTecnicismos && raw) return raw;
+
+  const habTxt = `Habitación ${habNum}`;
+  switch (ev.evento) {
+    case 'ALQUILER_CREADO':
+      return `Tu reserva en la ${habTxt} (${fechasTxt}) fue confirmada. ¡Te esperamos en Aura Hotel!`;
+    case 'ALQUILER_ACTUALIZADO':
+      return `Se actualizaron las fechas o condiciones de tu estadía en la ${habTxt} (${fechasTxt}).`;
+    case 'ALQUILER_FINALIZADO':
+      return `Tu estadía en la ${habTxt} (${fechasTxt}) ha finalizado y la habitación quedó liberada.`;
+    case 'ALQUILER_AUTO_FINALIZADO':
+      return `Tu estadía en la ${habTxt} (${fechasTxt}) finalizó automáticamente al cumplirse la fecha de salida. La habitación quedó disponible.`;
+    case 'ALQUILER_CANCELADO':
+      return `Tu reserva en la ${habTxt} (${fechasTxt}) fue cancelada y la habitación volvió a estar disponible.`;
+    default:
+      return `Actualización sobre tu reserva de la ${habTxt} (${fechasTxt}).`;
+  }
+}
+
 function renderNotificacionesKafka(eventos) {
   const tbody = document.querySelector('#tabla-notificaciones-kafka tbody');
+  const thead = document.getElementById('thead-notificaciones');
   if (!tbody) return;
+
+  const cliente = isClienteRole();
+  if (thead) {
+    thead.innerHTML = cliente
+      ? `<tr><th>Estado</th><th>Habitación y Fechas</th><th>Detalle</th><th>Fecha</th></tr>`
+      : `<tr><th>Estado</th><th>Habitación / Huésped</th><th>Detalle Automático</th><th>Procesado</th></tr>`;
+  }
+
   if (!eventos || eventos.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="4" class="text-center text-muted">Aún no hay eventos Kafka registrados.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="4" class="text-center text-muted">Aún no hay notificaciones registradas.</td></tr>`;
     return;
   }
 
@@ -1256,12 +1441,22 @@ function renderNotificacionesKafka(eventos) {
         : ev.evento && ev.evento.includes('CANCELADO')
           ? 'badge-cancelado'
           : 'badge-finalizado';
+
+    const habNum = resolverNumeroHabitacion(ev);
+    const fechasTxt = resolverFechasNotificacion(ev);
+    const etiqueta = ev.etiqueta || obtenerEtiquetaAmigable(ev.evento);
+    const mensajeFinal = normalizarMensajeCliente(ev, habNum, fechasTxt);
+
+    const colContexto = cliente
+      ? `<strong>Habitación ${habNum}</strong><br><small class="text-muted">${fechasTxt}</small>`
+      : `<strong>Habitación ${habNum}</strong>${ev.huesped_nombre ? ` · ${ev.huesped_nombre}` : ''}<br><small class="text-muted">${fechasTxt}</small>`;
+
     return `
       <tr>
-        <td><span class="badge ${badgeClass}">${ev.evento}</span></td>
-        <td>Alquiler #${ev.alquiler_id ?? '-'} · Huésped #${ev.huesped_id ?? '-'}</td>
-        <td>${ev.mensaje}</td>
-        <td><small class="text-muted">${ev.procesado_en || '-'}</small></td>
+        <td><span class="badge ${badgeClass}">${etiqueta}</span></td>
+        <td>${colContexto}</td>
+        <td>${mensajeFinal}</td>
+        <td><small class="text-muted">${formatFechaLegible(ev.procesado_en)}</small></td>
       </tr>
     `;
   }).join('');
@@ -1274,153 +1469,48 @@ async function ejecutarVencidosAhora() {
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || 'Error al ejecutar automatización');
-    showToast(`Revisión automática ejecutada: ${data.procesados} alquiler(es) vencido(s) finalizado(s).`, 'success');
+    showToast(`Revisión automática completada: ${data.procesados} contrato(s) vencido(s) finalizado(s).`, 'success');
     await refreshAll();
   } catch (err) {
     showToast(`Error: ${err.message}`, 'error');
   }
 }
 
-function updateJwtBadge() {
-  const badge = document.getElementById('jwt-auth-badge');
-  const btnLogout = document.getElementById('btn-logout-direct');
+function updateUserUI() {
   const sideName = document.getElementById('sidebar-user-name');
   const sideRole = document.getElementById('sidebar-user-role');
   const sideAvatar = document.getElementById('sidebar-user-avatar');
 
   if (state.jwtUser && state.jwtToken) {
-    if (badge) badge.textContent = `JWT: ${state.jwtUser.username} (${state.jwtUser.role})`;
-    if (btnLogout) btnLogout.style.display = 'inline-flex';
+    const roleLabel = state.jwtUser.role === 'cliente'
+      ? 'Cliente'
+      : state.jwtUser.role === 'recepcionista'
+        ? 'Recepción'
+        : 'Administrador';
     if (sideName) sideName.textContent = state.jwtUser.nombre || state.jwtUser.username;
-    if (sideRole) sideRole.textContent = `Rol: ${state.jwtUser.role.toUpperCase()}`;
+    if (sideRole) sideRole.textContent = roleLabel;
     if (sideAvatar) sideAvatar.textContent = (state.jwtUser.username || 'U').slice(0, 2).toUpperCase();
   } else {
-    if (badge) badge.textContent = 'JWT: Invitado';
-    if (btnLogout) btnLogout.style.display = 'none';
     if (sideName) sideName.textContent = 'Invitado';
     if (sideRole) sideRole.textContent = 'Sin sesión activa';
     if (sideAvatar) sideAvatar.textContent = '?';
   }
 }
 
-function openModalJwtAuth() {
-  const preview = document.getElementById('jwt-token-preview');
-  const output = document.getElementById('jwt-status-output');
-  if (preview) {
-    preview.value = state.jwtToken || '';
-  }
-  if (output && state.jwtUser && state.jwtToken) {
-    output.textContent = `Sesión activa: '${state.jwtUser.username}' (rol: ${state.jwtUser.role}, jti: ${state.jwtUser.jti})`;
-    output.style.color = 'var(--emerald)';
-  }
-  openModal('modal-jwt-auth');
-}
-
-async function probarJwtPerfil() {
-  const output = document.getElementById('jwt-status-output');
-  const token = state.jwtToken || document.getElementById('jwt-token-preview').value.trim();
+async function cerrarSesion() {
+  const token = state.jwtToken;
   try {
-    const res = await fetch(`${GATEWAY_URL}/api/perfil`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {}
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      output.textContent = `HTTP ${res.status}: ${data.detail || 'No autorizado'}`;
-      output.style.color = 'var(--rose)';
-      showToast(`GET /api/perfil → ${res.status}: ${data.detail}`, 'error');
-      return;
+    if (token) {
+      await fetch(`${GATEWAY_URL}/auth/logout`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      });
     }
-    output.textContent = `HTTP 200 OK · Usuario: ${data.usuario.username}, Rol: ${data.usuario.role}`;
-    output.style.color = 'var(--emerald)';
-    showToast(`Perfil verificado (${data.usuario.username} - ${data.usuario.role})`, 'success');
-  } catch (err) {
-    output.textContent = `Error: ${err.message}`;
-    output.style.color = 'var(--rose)';
-  }
-}
+  } catch (_) {}
 
-async function probarJwtAdmin() {
-  const output = document.getElementById('jwt-status-output');
-  const token = state.jwtToken || document.getElementById('jwt-token-preview').value.trim();
-  try {
-    const res = await fetch(`${GATEWAY_URL}/api/admin/borrar-sistema`, {
-      method: 'DELETE',
-      headers: token ? { Authorization: `Bearer ${token}` } : {}
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      output.textContent = `HTTP ${res.status}: ${data.detail || 'Acceso denegado'}`;
-      output.style.color = 'var(--rose)';
-      showToast(`DELETE /api/admin/borrar-sistema → ${res.status}: ${data.detail}`, 'error');
-      return;
-    }
-    output.textContent = `HTTP 200 OK · ${data.message} (${data.admin})`;
-    output.style.color = 'var(--emerald)';
-    showToast(data.message, 'success');
-  } catch (err) {
-    output.textContent = `Error: ${err.message}`;
-    output.style.color = 'var(--rose)';
-  }
-}
-
-async function probarJwtCrearHab() {
-  const output = document.getElementById('jwt-status-output');
-  const token = state.jwtToken || document.getElementById('jwt-token-preview').value.trim();
-  try {
-    const res = await fetch(`${GATEWAY_URL}/api/habitaciones`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-API-KEY': GATEWAY_API_KEY,
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
-      },
-      body: JSON.stringify({ numero: '999', piso: 9, descripcion: 'Prueba RBAC', precio: 100, estado: 'Disponible', fecha_creacion: '2026-12-21' })
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      output.textContent = `HTTP ${res.status}: ${data.detail || 'Acceso denegado'}`;
-      output.style.color = 'var(--rose)';
-      showToast(`POST /api/habitaciones → ${res.status}: ${data.detail}`, 'error');
-      return;
-    }
-    output.textContent = `HTTP 201 OK · Habitación ${data.numero} creada (rol autorizado).`;
-    output.style.color = 'var(--emerald)';
-    showToast(`POST /api/habitaciones permitido para tu rol`, 'success');
-    await loadHabitaciones();
-  } catch (err) {
-    output.textContent = `Error: ${err.message}`;
-    output.style.color = 'var(--rose)';
-  }
-}
-
-async function cerrarSesionJwt() {
-  const output = document.getElementById('jwt-status-output');
-  const token = state.jwtToken || document.getElementById('jwt-token-preview').value.trim();
-  try {
-    const res = await fetch(`${GATEWAY_URL}/auth/logout`, {
-      method: 'POST',
-      headers: token ? { Authorization: `Bearer ${token}` } : {}
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      output.textContent = `HTTP ${res.status}: ${data.detail || 'Error al cerrar sesión'}`;
-      output.style.color = 'var(--rose)';
-      showToast(`Logout → ${res.status}: ${data.detail}`, 'error');
-      return;
-    }
-    state.jwtToken = null;
-    state.jwtUser = null;
-    sessionStorage.removeItem('aura_jwt_token');
-    sessionStorage.removeItem('aura_jwt_user');
-    updateJwtBadge();
-    applyRoleUI();
-    output.textContent = `200 OK · Token revocado en Blacklist (jti: ${data.jti}). Si vuelves a probar Perfil, responderá 401.`;
-    output.style.color = 'var(--amber)';
-    showToast('Sesión cerrada y token agregado a la Blacklist', 'info');
-  } catch (err) {
-    output.textContent = `Error: ${err.message}`;
-    output.style.color = 'var(--rose)';
-  }
+  limpiarSesionLocal();
+  applyRoleUI('/login', false);
+  showToast('Sesión cerrada correctamente.', 'info');
 }
 
 // Filter button events

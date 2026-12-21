@@ -58,18 +58,21 @@ def procesar_alquileres_vencidos() -> Dict[str, Any]:
                 )
                 alquiler_actualizado = db.alquileres.find_one({"id": alq_id})
 
+                hab_info = None
                 try:
-                    client.patch(
+                    resp_hab = client.patch(
                         f"{HABITACIONES_SERVICE_URL}/api/habitaciones/{alq['habitacion_id']}/estado",
                         json={"estado": "Disponible"},
                     )
+                    if resp_hab.status_code == 200:
+                        hab_info = resp_hab.json()
                 except Exception as exc:
                     print(
                         f"[alquileres-scheduler] Error al liberar habitación {alq['habitacion_id']}: {exc}"
                     )
 
                 if alquiler_actualizado:
-                    publicar_evento_alquiler("ALQUILER_AUTO_FINALIZADO", alquiler_actualizado)
+                    publicar_evento_alquiler("ALQUILER_AUTO_FINALIZADO", alquiler_actualizado, habitacion=hab_info)
                 finalizados_ids.append(alq_id)
 
     automation_stats["ultima_ejecucion"] = ahora_iso

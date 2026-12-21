@@ -296,7 +296,7 @@ def crear_alquiler(payload: AlquilerCreate):
                 detail=f"Fallo de comunicación con habitaciones-service al actualizar estado: {exc}"
             )
 
-    publicar_evento_alquiler("ALQUILER_CREADO", doc_alquiler)
+    publicar_evento_alquiler("ALQUILER_CREADO", doc_alquiler, habitacion=hab_data_actualizada, huesped=huesped_data)
     return format_doc(doc_alquiler, hab_data_actualizada, huesped_data)
 
 # RF08: Modificación y Actualización de Contratos activos (fechas de extensión, montos acordados)
@@ -373,7 +373,7 @@ def actualizar_alquiler(id: int, payload: AlquilerUpdate):
         except Exception:
             pass
 
-    publicar_evento_alquiler("ALQUILER_ACTUALIZADO", alquiler_actualizado)
+    publicar_evento_alquiler("ALQUILER_ACTUALIZADO", alquiler_actualizado, habitacion=hab_detalle, huesped=hue_detalle)
     return format_doc(alquiler_actualizado, hab_detalle, hue_detalle)
 
 # RF08 & RN03: Finalizar alquiler y liberar habitación a 'Disponible'
@@ -413,7 +413,7 @@ def finalizar_alquiler(id: int):
         except httpx.RequestError as exc:
             print(f"[alquileres-service] Advertencia: No se pudo actualizar estado de habitación {alquiler['habitacion_id']} a 'Disponible': {exc}")
 
-    publicar_evento_alquiler("ALQUILER_FINALIZADO", alquiler_actualizado)
+    publicar_evento_alquiler("ALQUILER_FINALIZADO", alquiler_actualizado, habitacion=hab_detalle)
     return format_doc(alquiler_actualizado, hab_detalle)
 
 # Cancelar alquiler
@@ -431,15 +431,18 @@ def cancelar_alquiler(id: int):
     alquiler_actualizado = db.alquileres.find_one({"id": id})
 
     # Liberar habitación si estaba vigente
+    hab_detalle = None
     if alquiler.get("estado") == "vigente":
         with httpx.Client(timeout=5.0) as client:
             try:
-                client.patch(
+                resp = client.patch(
                     f"{HABITACIONES_SERVICE_URL}/api/habitaciones/{alquiler['habitacion_id']}/estado",
                     json={"estado": "Disponible"}
                 )
+                if resp.status_code == 200:
+                    hab_detalle = resp.json()
             except Exception:
                 pass
 
-    publicar_evento_alquiler("ALQUILER_CANCELADO", alquiler_actualizado)
-    return format_doc(alquiler_actualizado)
+    publicar_evento_alquiler("ALQUILER_CANCELADO", alquiler_actualizado, habitacion=hab_detalle)
+    return format_doc(alquiler_actualizado, hab_detalle)

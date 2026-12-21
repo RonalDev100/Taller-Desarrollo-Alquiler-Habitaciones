@@ -29,17 +29,34 @@ def _get_producer() -> Optional[KafkaProducer]:
         return None
 
 
-def publicar_evento_alquiler(evento: str, alquiler: Dict[str, Any]) -> bool:
-    """Publica un evento de ciclo de vida del alquiler en Kafka con degradación elegante."""
+def publicar_evento_alquiler(
+    evento: str,
+    alquiler: Dict[str, Any],
+    habitacion: Optional[Dict[str, Any]] = None,
+    huesped: Optional[Dict[str, Any]] = None,
+) -> bool:
+    """Publica un evento de ciclo de vida del alquiler en Kafka con datos legibles y degradación elegante."""
     producer = _get_producer()
     if producer is None:
         return False
+
+    hab_numero = habitacion.get("numero") if isinstance(habitacion, dict) else None
+    hab_desc = habitacion.get("descripcion") if isinstance(habitacion, dict) else None
+    hue_nombre = None
+    if isinstance(huesped, dict):
+        hue_data = huesped.get("data") if isinstance(huesped.get("data"), dict) else huesped
+        nombres = str(hue_data.get("nombres") or "").strip()
+        apellidos = str(hue_data.get("apellidos") or "").strip()
+        hue_nombre = f"{nombres} {apellidos}".strip() or None
 
     payload = {
         "evento": evento,
         "alquiler_id": alquiler.get("id"),
         "huesped_id": alquiler.get("huesped_id"),
+        "huesped_nombre": hue_nombre,
         "habitacion_id": alquiler.get("habitacion_id"),
+        "habitacion_numero": hab_numero,
+        "habitacion_descripcion": hab_desc,
         "estado": alquiler.get("estado"),
         "monto": alquiler.get("monto"),
         "fecha_inicio": alquiler.get("fecha_inicio"),

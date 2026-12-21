@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any, Deque, Dict, List, Optional
 
+import httpx
 from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from kafka import KafkaConsumer
@@ -17,6 +18,7 @@ KAFKA_TOPIC_ALQUILERES = os.getenv("KAFKA_TOPIC_ALQUILERES", "hotel-alquileres-e
 KAFKA_GROUP_ID = os.getenv("KAFKA_GROUP_ID", "hotel-notificaciones-group")
 MONGO_URI = os.getenv("MONGO_URI", "mongodb://db-alquileres:27017")
 DB_NAME = os.getenv("DB_NAME", "db_notificaciones")
+HABITACIONES_SERVICE_URL = os.getenv("HABITACIONES_SERVICE_URL", "http://habitaciones-service:8001")
 
 _mongo_db = None
 _recent_memory: Deque[Dict[str, Any]] = deque(maxlen=200)
@@ -45,44 +47,89 @@ def _get_mongo_db():
         return None
 
 
-def _construir_mensaje_notificacion(payload: Dict[str, Any]) -> str:
-    evento = str(payload.get("evento") or "EVENTO")
-    alq_id = payload.get("alquiler_id")
-    hue_id = payload.get("huesped_id")
+def _resolver_habitacion_info(payload: Dict[str, Any]) -> Dict[str, Optional[str]]:
+    """Obtiene el número real de habitación (ej. '201') desde el evento o consultando habitaciones-service."""
+    numero = payload.get("habitacion_numero")
+    desc = payload.get("habitacion_descripcion")
     hab_id = payload.get("habitacion_id")
+    if numero:
+        return {"numero": str(numero), "descripcion": desc}
+    if hab_id is not None:
+        try:
+            with httpx.Client(timeout=2.5) as client:
+                r = client.get(f"{HABITACIONES_SERVICE_URL}/api/habitaciones/{hab_id}")
+                if r.status_code == 200:
+                    data = r.json()
+                    return {
+                        "numero": str(data.get("numero") or hab_id),
+                        "descripcion": data.get("descripcion"),
+                    }
+        except Exception:
+            pass
+    return {"numero": str(hab_id) if hab_id is not None else "-", "descripcion": desc}
+
+
+def _construir_etiqueta_cliente(evento: str) -> str:
+    etiquetas = {
+        "ALQUILER_CREADO": "Reserva Confirmada",
+        "ALQUILER_ACTUALIZADO": "Estadía Actualizada",
+        "ALQUILER_FINALIZADO": "Estadía Finalizada",
+        "ALQUILER_AUTO_FINALIZADO": "Salida Completada",
+        "ALQUILER_CANCELADO": "Reserva Cancelada",
+    }
+    return etiquetas.get(evento, "Actualización de Reserva")
+
+
+def _construir_mensaje_amigable(payload: Dict[str, Any], hab_numero: str, hab_desc: Optional[str]) -> str:
+    evento = str(payload.get("evento") or "EVENTO")
+    fecha_inicio = payload.get("fecha_inicio") or "-"
+    fecha_fin = payload.get("fecha_fin") or "sin fecha de salida"
+    rango_fechas = f"del {fecha_inicio} al {fecha_fin}" if payload.get("fecha_fin") else f"desde el {fecha_inicio}"
+    hab_texto = f"Habitación {hab_numero}" + (f" ({hab_desc})" if hab_desc else "")
+
     monto = payload.get("monto")
+    monto_txt = f" por S/. {float(monto):.2f}" if monto is not None else ""
 
     mensajes = {
         "ALQUILER_CREADO": (
-            f"Confirmación automática: Alquiler #{alq_id} registrado para Huésped #{hue_id} "
-            f"(Habitación #{hab_id}) por S/. {monto}."
+            f"Tu reserva en la {hab_texto} ({rango_fechas}) fue confirmada{monto_txt}. ¡Te esperamos en Aura Hotel!"
         ),
         "ALQUILER_ACTUALIZADO": (
-            f"Actualización de contrato: Alquiler #{alq_id} (Huésped #{hue_id}) modificado."
+            f"Se actualizaron las condiciones de tu estadía en la {hab_texto} ({rango_fechas}{monto_txt})."
         ),
         "ALQUILER_FINALIZADO": (
-            f"Check-out completado: Alquiler #{alq_id} finalizado. Habitación #{hab_id} liberada."
+            f"Tu estadía en la {hab_texto} ({rango_fechas}) ha finalizado y la habitación quedó liberada. ¡Gracias por tu visita!"
         ),
         "ALQUILER_AUTO_FINALIZADO": (
-            f"Cierre automático por vencimiento (Scheduler): Alquiler #{alq_id} finalizado "
-            f"automáticamente y Habitación #{hab_id} liberada."
+            f"Tu estadía en la {hab_texto} ({rango_fechas}) finalizó automáticamente al cumplirse la fecha de salida. La habitación quedó disponible nuevamente."
         ),
         "ALQUILER_CANCELADO": (
-            f"Cancelación procesada: Alquiler #{alq_id} del Huésped #{hue_id} fue cancelado."
+            f"Tu reserva en la {hab_texto} ({rango_fechas}) fue cancelada y la habitación volvió a estar disponible."
         ),
     }
-    return mensajes.get(evento, f"Evento '{evento}' procesado para alquiler #{alq_id}.")
+    return mensajes.get(evento, f"Actualización en tu reserva de la {hab_texto} ({rango_fechas}).")
 
 
 def _guardar_notificacion(payload: Dict[str, Any]) -> None:
+    hab_info = _resolver_habitacion_info(payload)
+    hab_numero = hab_info["numero"] or "-"
+    hab_desc = hab_info["descripcion"]
+    evento = str(payload.get("evento") or "DESCONOCIDO")
+
     registro = {
-        "evento": payload.get("evento", "DESCONOCIDO"),
+        "evento": evento,
+        "etiqueta": _construir_etiqueta_cliente(evento),
         "alquiler_id": payload.get("alquiler_id"),
         "huesped_id": payload.get("huesped_id"),
+        "huesped_nombre": payload.get("huesped_nombre"),
         "habitacion_id": payload.get("habitacion_id"),
+        "habitacion_numero": hab_numero,
+        "habitacion_descripcion": hab_desc,
+        "fecha_inicio": payload.get("fecha_inicio"),
+        "fecha_fin": payload.get("fecha_fin"),
         "estado_alquiler": payload.get("estado"),
         "monto": payload.get("monto"),
-        "mensaje": _construir_mensaje_notificacion(payload),
+        "mensaje": _construir_mensaje_amigable(payload, hab_numero, hab_desc),
         "evento_timestamp": payload.get("timestamp"),
         "procesado_en": datetime.utcnow().isoformat(),
         "origen": "kafka-consumer-automatico",
@@ -156,9 +203,9 @@ app = FastAPI(
     title="Microservicio de Notificaciones y Auditoría (Consumidor Kafka)",
     description=(
         "Consumidor asíncrono del topic Kafka `hotel-alquileres-eventos` que genera "
-        "notificaciones y trazabilidad automática sin intervención humana."
+        "notificaciones legibles y trazabilidad automática sin intervención humana."
     ),
-    version="1.0.0",
+    version="1.1.0",
     lifespan=lifespan,
 )
 
