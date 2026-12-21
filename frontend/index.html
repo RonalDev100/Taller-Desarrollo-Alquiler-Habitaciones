@@ -73,10 +73,10 @@
 
       <div class="sidebar-footer">
         <div class="user-chip">
-          <div class="avatar">EP</div>
+          <div class="avatar" id="sidebar-user-avatar">?</div>
           <div class="user-meta">
-            <strong>Ingeniería de Sistemas</strong>
-            <small>Taller de Desarrollo</small>
+            <strong id="sidebar-user-name">Invitado</strong>
+            <small id="sidebar-user-role">Sin sesión activa</small>
           </div>
         </div>
       </div>
@@ -113,8 +113,12 @@
             </div>
           </div>
 
-          <button id="btn-jwt-auth" class="btn btn-sm btn-secondary" onclick="openModalJwtAuth()" title="JWT Authorizer: Iniciar sesión, validar rol y probar Blacklist">
+          <button id="btn-jwt-auth" class="btn btn-sm btn-secondary" onclick="openModalJwtAuth()" title="JWT Authorizer: Probar permisos, ver token y Blacklist">
             🔐 <span id="jwt-auth-badge">JWT: Invitado</span>
+          </button>
+
+          <button id="btn-logout-direct" class="btn btn-sm btn-action btn-cancel" style="display:none;" onclick="cerrarSesionJwt()" title="Cerrar sesión y revocar token en Blacklist">
+            Cerrar Sesión
           </button>
 
           <button id="btn-refresh-all" class="btn btn-icon" title="Sincronizar todos los servicios">

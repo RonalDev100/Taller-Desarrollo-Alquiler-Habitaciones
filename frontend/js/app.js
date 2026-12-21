@@ -1283,11 +1283,23 @@ async function ejecutarVencidosAhora() {
 
 function updateJwtBadge() {
   const badge = document.getElementById('jwt-auth-badge');
-  if (!badge) return;
+  const btnLogout = document.getElementById('btn-logout-direct');
+  const sideName = document.getElementById('sidebar-user-name');
+  const sideRole = document.getElementById('sidebar-user-role');
+  const sideAvatar = document.getElementById('sidebar-user-avatar');
+
   if (state.jwtUser && state.jwtToken) {
-    badge.textContent = `JWT: ${state.jwtUser.username} (${state.jwtUser.role})`;
+    if (badge) badge.textContent = `JWT: ${state.jwtUser.username} (${state.jwtUser.role})`;
+    if (btnLogout) btnLogout.style.display = 'inline-flex';
+    if (sideName) sideName.textContent = state.jwtUser.nombre || state.jwtUser.username;
+    if (sideRole) sideRole.textContent = `Rol: ${state.jwtUser.role.toUpperCase()}`;
+    if (sideAvatar) sideAvatar.textContent = (state.jwtUser.username || 'U').slice(0, 2).toUpperCase();
   } else {
-    badge.textContent = 'JWT: Invitado';
+    if (badge) badge.textContent = 'JWT: Invitado';
+    if (btnLogout) btnLogout.style.display = 'none';
+    if (sideName) sideName.textContent = 'Invitado';
+    if (sideRole) sideRole.textContent = 'Sin sesión activa';
+    if (sideAvatar) sideAvatar.textContent = '?';
   }
 }
 
