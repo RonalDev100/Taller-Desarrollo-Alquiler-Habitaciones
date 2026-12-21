@@ -25,5 +25,3 @@ buildNumber.properties
 .classpath
 .settings/
 .vscode/
-
-src/main/java/com/hotel/huespedes/client/
